@@ -1,57 +1,109 @@
+// checksum.cpp : Defines the entry point for the console application.
+
+/*
+
+Compile command:
+	gcc -m32 -o tools/linux/checksum tools/linux/src/checksum.c -static
+
+*/
+
+#if 1
+
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
-#include <stdarg.h>
-#include <stdbool.h>
-#include <stdint.h>
+
+int main(int argc, char *argv[])
+{
+	FILE *fp;
+	unsigned int checksum = 0;
+	//unsigned char buf[502000]; //MAX FW Size = 512K-44K/2 = 501760
+	unsigned char *buf;
+	int i;
+	int size = 0;
+
+	if(argc != 2)	return -1;
+
+	fp = fopen(argv[1], "rb+");
+	if(!fp)	return -2;
+
+
+	fseek(fp,0L,SEEK_END);
+	size = ftell(fp);
+	fseek(fp,0L,SEEK_SET);
+	
+	buf = malloc(size+100);
+	if(!buf){
+		fclose(fp);
+		return -3;
+	}
+	
+	printf("size = %d \n\r", size);
+
+	memset(buf, 0, size+100);
+
+	fread(buf, 1, size, fp);
+
+	for(i=0;i<size;i++){
+		checksum += buf[i];
+	}
+	
+	fseek(fp,0L,SEEK_END);
+	
+	fwrite(&checksum, sizeof(int), 1, fp);
+
+	printf("checksum %x\n\r", checksum);
+
+	free(buf);
+	fclose(fp);
+	return 0;
+}
+
+#else
+
+#include <stdio.h>
 #include <string.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <sys/stat.h>
 #include <fcntl.h>
 
-int main(int argc, const char *argv[], const char *envp[])
+int main(int argc, char *argv[])
 {
-  int resultMain; 
-  signed int isGood; 
-  int sizeOfBuffer;
-  void *buffer; 
-  unsigned int checksum; 
-  unsigned int size; 
-  int file; 
-  int i;
+	//FILE *fp;
+	int fd;	
+	unsigned int checksum = 0;
+	
+	if(argc != 2)	return -1;
 
-  checksum = 0;
-  if ( argc == 2 )
-  {
-    file = open(argv[1], 2);
-    if ( file >= 0 )
-    {
-      lseek(file, 0, 0);
-      size = lseek(file, 0, 2);
-      lseek(file, 0, 0);
-      printf("size = %d \n\r", size);
-      buffer = malloc(size);
-      read(file, buffer, size);
-      for ( i = 0; i < (signed int)size; ++i )
-        checksum += *((char *)buffer + i);
-      lseek(file, 0, 2);
-      write(file, &checksum, 4u);
-      printf("checksum %x\n\r", checksum);
-      close(file);
-      isGood = 1;
-    }
-    else
-    {
-      resultMain = -2;
-      isGood = 0;
-    }
-  }
-  else
-  {
-	printf("Usage: checksum.exe <file_name>\n");
-    resultMain = -1;
-    isGood = 0;
-  }
-  if ( isGood == 1 )
-    resultMain = 0;
-  return resultMain;
+	//fp = fopen(argv[1], "r+");
+	//if(!fp)	return -2;
+	fd = open(argv[1], O_RDWR);
+	if(fd<0) return -2;
+
+	//fseek(fp, 0, SEEK_SET);
+	lseek(fd, 0, SEEK_SET);
+	int size = lseek(fd, 0, SEEK_END);
+	lseek(fd, 0, SEEK_SET);
+
+	printf("size = %d \n\r", size);
+
+	unsigned char buf[size+100];
+
+	memset(buf, 0, size+100);
+
+	read(fd, buf, size);
+
+	for(int i=0;i<size;i++){
+		checksum += buf[i];
+	}
+	
+	lseek(fd, 0, SEEK_END);
+	
+	write(fd, &checksum, sizeof(int));
+
+	printf("checksum %x\n\r", checksum);
+	close(fd);
 }
+#endif
+

@@ -1,65 +1,46 @@
+/*
+
+Compile command:
+	gcc -m32 -o tools/linux/padding tools/linux/src/padding.c -static
+
+*/
+
 #include <stdio.h>
 #include <stdlib.h>
-#include <stdarg.h>
-#include <stdbool.h>
-#include <stdint.h>
 #include <string.h>
 
-int main(int argc, const char *argv[], const char *envp[])
+int main(int argc, char *argv[])
 {
-  int result; 
-  size_t originalSize; 
-  size_t paddedSize; 
-  char *unit; 
-  void *buffer; 
-  FILE *file; 
-  uint8_t paddingData; 
-  size_t bufferSize; 
+	FILE* fp;
 
-  if ( argc == 4 )
-  {
-	  bufferSize = (signed int)strtod(argv[1], &unit);
-	  paddingData = (signed int)strtod(argv[2], NULL);
-	  printf("total %d %s, padding data %x, name %s\n", bufferSize, unit, paddingData, argv[3]);
-	  if ( *unit )
-	  {
-		if ( *unit != 75 && *unit != 107 )
-		{
-		  if ( *unit != 77 && *unit != 109 )
-		  {
-			if ( *unit != 71 && *unit != 103 )
-			  return printf("unit %s is Not valid\n", unit);
-			bufferSize <<= 20;
-		  }
-		  else
-		  {
-			bufferSize <<= 20;
-		  }
-		}
-		else
-		{
-		  bufferSize <<= 10;
-		}
-	  }
-	  file = fopen(argv[3], "r+b");
-	  if ( file )
-	  {
-		buffer = malloc(bufferSize);
-		memset(buffer, (char)paddingData, bufferSize);
-		originalSize = fread(buffer, 1u, bufferSize, file);
-		printf("Original size %d\n", originalSize);
-		fseek(file, 0, 0);
-		paddedSize = fwrite(buffer, 1u, bufferSize, file);
-		printf("Padding  size %d\n", paddedSize);
-		free(buffer);
-		result = fclose(file);
-		return result;
-	  } else 
-	  {
-		  return 0;
-	  }
-  } else {
-	  printf("Usage: padding.exe <size> <character> <file_name>\n");
-	  result -1;
-  }
+	// argv[1] -> length
+	// argv[2] -> data
+	// argv[3] -> output file name
+	char	*unit;
+	int 	length = strtod(argv[1], &unit);
+	char	data = strtod(argv[2], NULL);
+	char	*buf;
+
+	printf("total %d %s, padding data %x, name %s\n", length, unit, data&0xFF, argv[3]);
+	if(unit[0]==0)	length*=1;
+	else if(unit[0]=='K'||unit[0]=='k')	length*=1024;
+	else if(unit[0]=='M'||unit[0]=='m')	length*=(1024*1024);
+	else if(unit[0]=='G'||unit[0]=='g')	length*=(1024*1024);
+	else {
+		printf("unit %s is Not valid\n", unit);
+		return 1;
+	}
+	fp = fopen(argv[3], "r+b");
+	if(!fp)	return -2;
+
+	buf = malloc(length);
+	memset(buf, data, length);
+	printf("Original size %zd\n", fread(buf, 1, length, fp));
+	fseek(fp, 0, SEEK_SET);
+	printf("Padding  size %zd\n", fwrite(buf, 1, length, fp));
+	
+	free(buf);
+	fclose(fp);
+	return 0;
 }
+
